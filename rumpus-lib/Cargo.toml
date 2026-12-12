@@ -1,0 +1,16 @@
+[package]
+name = "rumpus-lib"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+nix = { version = "0.32", features = ["fs", "mount", "sched", "signal", "user","process", "hostname"] }
+libc = "0.2"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+seccompiler = "0.5"
+flate2 = "1"
+tar = "0.4"
+log = "0.4"
+env_logger = "0.11"
