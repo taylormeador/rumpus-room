@@ -58,10 +58,6 @@ pub struct LinuxConfig {
     pub cgroups_path: Option<String>,
     pub resources: Option<ResourcesConfig>,
     pub seccomp: Option<SeccompConfig>,
-    #[serde(default)]
-    pub uid_mappings: Vec<IdMapping>,
-    #[serde(default)]
-    pub gid_mappings: Vec<IdMapping>,
     pub sysctl: Option<std::collections::HashMap<String, String>>,
 }
 
@@ -88,13 +84,6 @@ pub struct MemoryResources {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PidsResources {
     pub limit: Option<i64>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct IdMapping {
-    pub container_id: u32,
-    pub host_id: u32,
-    pub size: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

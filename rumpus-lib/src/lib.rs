@@ -6,4 +6,3 @@ pub mod namespace;
 pub mod network;
 pub mod process;
 pub mod resource;
-pub mod rootless;

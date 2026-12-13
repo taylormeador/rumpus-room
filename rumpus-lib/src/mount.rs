@@ -101,12 +101,8 @@ pub fn do_pivot_root(new_root: &str, old_root: &str) -> Result<(), ContainerErro
     // Change to the new root
     nix::unistd::chdir("/").map_err(|e| ContainerError::Mount(format!("chdir failed: {}", e)))?;
 
-    // The old root stays mounted at /<old_root> for now. Callers must mount
-    // proc and sys BEFORE detaching it: in a user namespace, procfs and
-    // sysfs carry the SB_I_USERNS_VISIBLE flag and the kernel refuses a
-    // fresh mount ("Mount too revealing") when no instance of the
-    // filesystem is visible in the mount namespace. The old root's procfs
-    // is exactly the visible instance that legitimizes our new one. See
+    // The old root stays mounted at /<old_root> for now; the caller detaches
+    // it once the pseudo-filesystems are in place. See
     // setup_container_filesystem for the full sequence.
     Ok(())
 }
@@ -313,15 +309,8 @@ pub fn setup_container_filesystem(config: &RootConfig) -> Result<MountGuard, Con
         }
     }
 
-    // Mount proc and sys FIRST, while the old root is still attached. In a
-    // user namespace the kernel rejects a procfs or sysfs mount with EPERM
-    // ("VFS: Mount too revealing" in dmesg) unless an instance of that
-    // filesystem is already visible in this mount namespace - and after
-    // detaching the old root, none would be. Mounting them while the old
-    // root's instances are still visible satisfies the check; the fresh
-    // instances then show only the container's PID namespace and devices.
-    // sysfs additionally requires a network namespace owned by our user
-    // namespace; without one the mount fails and is skipped.
+    // Mount proc and sys, then detach the old root. The fresh instances show
+    // only the container's PID namespace and devices.
     mount_procfs()?;
     guard.track("/proc");
     if mount_sysfs().is_ok() {
@@ -340,10 +329,8 @@ pub fn setup_container_filesystem(config: &RootConfig) -> Result<MountGuard, Con
     }
     let _ = std::fs::remove_dir(".old_root");
 
-    // Remaining pseudo-filesystems carry no visibility constraint, but
-    // devtmpfs can only be mounted in the initial user namespace. Inside a
-    // user namespace that call fails with EPERM and /dev falls back to
-    // whatever the rootfs ships - so the failure is not fatal.
+    // Remaining pseudo-filesystems are best effort: a failure leaves the
+    // rootfs's own directory in place.
     if mount_devtmpfs().is_ok() {
         guard.track("/dev");
     }

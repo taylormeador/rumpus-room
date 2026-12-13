@@ -8,9 +8,7 @@ pub fn validate_namespaces(namespaces: &[Namespace]) -> Result<(), ContainerErro
     let mut types = std::collections::HashSet::new();
 
     for ns in namespaces {
-        let valid_types = [
-            "pid", "mount", "network", "uts", "ipc", "user", "cgroup", "time",
-        ];
+        let valid_types = ["pid", "mount", "network", "uts", "ipc", "cgroup", "time"];
 
         if !valid_types.contains(&ns.r#type.as_str()) {
             return Err(ContainerError::Config(format!(
@@ -50,7 +48,6 @@ pub fn create_namespaces(namespaces: &[Namespace]) -> Result<(), ContainerError>
             "network" => flags |= CloneFlags::CLONE_NEWNET,
             "uts" => flags |= CloneFlags::CLONE_NEWUTS,
             "ipc" => flags |= CloneFlags::CLONE_NEWIPC,
-            "user" => flags |= CloneFlags::CLONE_NEWUSER,
             "cgroup" => flags |= CloneFlags::CLONE_NEWCGROUP,
             "time" => {
                 // Time namespace: use the direct syscall. nix does not expose
@@ -117,64 +114,4 @@ pub fn join_namespaces(namespaces: &[Namespace]) -> Result<Vec<RawFd>, Container
     }
 
     Ok(fds)
-}
-
-pub struct NamespaceSetupOrder {
-    pub user_first: bool,
-    pub mount_second: bool,
-    pub pid_in_child: bool,
-}
-
-impl Default for NamespaceSetupOrder {
-    fn default() -> Self {
-        Self {
-            user_first: true,
-            mount_second: true,
-            pid_in_child: true,
-        }
-    }
-}
-
-pub fn setup_namespaces_ordered(
-    namespaces: &[Namespace],
-    order: &NamespaceSetupOrder,
-) -> Result<(), ContainerError> {
-    // Separate namespaces by type
-    let user_ns = namespaces.iter().any(|n| n.r#type == "user");
-    let mount_ns = namespaces.iter().any(|n| n.r#type == "mount");
-
-    // First: user namespace
-    if order.user_first && user_ns {
-        let user_ns_list: Vec<_> = namespaces
-            .iter()
-            .filter(|n| n.r#type == "user")
-            .cloned()
-            .collect();
-        create_namespaces(&user_ns_list)?;
-    }
-
-    // Second: mount namespace
-    if order.mount_second && mount_ns {
-        let mount_ns_list: Vec<_> = namespaces
-            .iter()
-            .filter(|n| n.r#type == "mount")
-            .cloned()
-            .collect();
-        create_namespaces(&mount_ns_list)?;
-    }
-
-    // Remaining namespaces (except PID if in child)
-    let remaining: Vec<_> = namespaces
-        .iter()
-        .filter(|n| {
-            n.r#type != "user" && n.r#type != "mount" && !(order.pid_in_child && n.r#type == "pid")
-        })
-        .cloned()
-        .collect();
-
-    if !remaining.is_empty() {
-        create_namespaces(&remaining)?;
-    }
-
-    Ok(())
 }

@@ -3,7 +3,7 @@
 A container runtime written in Rust.
 
 - `rumpus-lib/` – the library: config, namespace, mount, cgroup, resource
-  (capabilities/seccomp/no_new_privs), process, network, rootless.
+  (capabilities/seccomp/no_new_privs), process, network.
 - `rumpus/` – the CLI (`create`, `state`, `kill`).
 
 ## Build
@@ -14,9 +14,6 @@ A container runtime written in Rust.
 
     # rootful: needs a rootfs at the path in root.path
     sudo ./target/debug/rumpus create example-config.json --name demo
-
-    # rootless: add {"type": "user"} to namespaces and drop "network"
-    ./target/debug/rumpus create my-config.json --name demo
 
     ./target/debug/rumpus state demo
     ./target/debug/rumpus kill demo
