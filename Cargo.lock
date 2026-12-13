@@ -320,6 +320,7 @@ name = "rumpus"
 version = "0.1.0"
 dependencies = [
  "env_logger",
+ "nix",
  "rumpus-lib",
  "serde_json",
 ]

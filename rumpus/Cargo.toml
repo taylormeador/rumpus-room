@@ -5,5 +5,6 @@ edition = "2024"
 
 [dependencies]
 rumpus-lib = { path = "../rumpus-lib" }
+nix = { version = "0.32", features = ["fs", "process"] }
 serde_json = "1.0"
 env_logger = "0.11"

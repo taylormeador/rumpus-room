@@ -31,7 +31,6 @@
         }
     ],
     "linux": {
-        "cgroups_path": "rumpus/test-container",
         "resources": {
             "cpu": {
                 "weight": 100

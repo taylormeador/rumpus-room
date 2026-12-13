@@ -3,7 +3,7 @@ use crate::config::ContainerConfig;
 use crate::error::ContainerError;
 use nix::errno::Errno;
 use nix::fcntl::OFlag;
-use nix::sched::{CloneFlags, unshare};
+use nix::sched::{CloneFlags, setns, unshare};
 use nix::sys::signal::{Signal, kill};
 use nix::sys::wait::{WaitPidFlag, WaitStatus, waitpid};
 use nix::unistd::{
@@ -42,15 +42,25 @@ pub fn spawn_container(
     // namespace before the fork (unshare(2) does not move the caller, it
     // decides where the next child lands), so the forked child is PID 1.
     // Everything else is unshared by the child.
+    //
+    // That setting sticks: every later child of the runtime (the `ip`
+    // helpers that wire up networking, say) would also land in the
+    // container's PID namespace, and once the container's PID 1 exits, fork
+    // fails outright. So keep a handle on our own PID namespace and switch
+    // "where children land" back to it right after the fork.
     let wants_pid_ns = config
         .namespaces
         .iter()
         .any(|n| n.r#type == "pid" && n.path.is_none());
-    if wants_pid_ns {
+    let own_pid_ns = if wants_pid_ns {
+        let ns = std::fs::File::open("/proc/self/ns/pid")?;
         unshare(CloneFlags::CLONE_NEWPID).map_err(|e| {
             ContainerError::Namespace(format!("Failed to create PID namespace: {}", e))
         })?;
-    }
+        Some(ns)
+    } else {
+        None
+    };
 
     // ready_pipe: child -> parent, "namespaces and mounts are set up"
     // go_pipe: parent -> child, "you are in the cgroup - proceed"
@@ -63,6 +73,12 @@ pub fn spawn_container(
     match unsafe { fork() }.map_err(|e| ContainerError::Process(format!("fork failed: {}", e)))? {
         ForkResult::Child => child_task(config, ready_read, ready_write, go_read, go_write),
         ForkResult::Parent { child } => {
+            if let Some(ns) = own_pid_ns {
+                setns(&ns, CloneFlags::CLONE_NEWPID).map_err(|e| {
+                    ContainerError::Namespace(format!("Failed to restore PID namespace: {}", e))
+                })?;
+            }
+
             // Drop the ends we do not use, so EOF is a reliable "child died"
             drop(ready_write);
             drop(go_read);

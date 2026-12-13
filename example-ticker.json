@@ -1,0 +1,50 @@
+{
+    "process": {
+        "args": [
+            "/bin/sh",
+            "-c",
+            "while true; do date; sleep 2; done"
+        ],
+        "cwd": "/root",
+        "env": [
+            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+        ],
+        "no_new_privs": true
+    },
+    "root": {
+        "path": "/var/lib/rumpus/rootfs",
+        "readonly": false
+    },
+    "namespaces": [
+        {
+            "type": "pid"
+        },
+        {
+            "type": "mount"
+        },
+        {
+            "type": "network"
+        },
+        {
+            "type": "uts"
+        },
+        {
+            "type": "ipc"
+        }
+    ],
+    "linux": {
+        "resources": {
+            "cpu": {
+                "weight": 100
+            },
+            "memory": {
+                "limit": 536870912,
+                "swap": 0
+            },
+            "pids": {
+                "limit": 100
+            }
+        }
+    },
+    "mounts": []
+}
